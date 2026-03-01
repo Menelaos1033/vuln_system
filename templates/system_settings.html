@@ -1,0 +1,97 @@
+{% extends 'base.html' %}
+
+{% block title %}漏洞管理系统 - 系统设置{% endblock %}
+
+{% block page_title %}系统设置{% endblock %}
+
+{% block breadcrumb %}系统设置{% endblock %}
+
+{% block content %}
+    <div class="row">
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title">扫描器配置</h3>
+                </div>
+                <div class="card-body">
+                    <div id="scanner-config">
+                        <div class="text-center">加载中...</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title">系统信息</h3>
+                </div>
+                <div class="card-body">
+                    <table class="table table-sm">
+                        <tbody>
+                            <tr>
+                                <td>系统名称</td>
+                                <td>漏洞管理系统</td>
+                            </tr>
+                            <tr>
+                                <td>版本</td>
+                                <td>1.0.0</td>
+                            </tr>
+                            <tr>
+                                <td>运行状态</td>
+                                <td><span class="badge bg-success">正常</span></td>
+                            </tr>
+                            <tr>
+                                <td>数据库</td>
+                                <td>SQLite 3</td>
+                            </tr>
+                            <tr>
+                                <td>上次更新</td>
+                                <td id="system-last-update">-</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block custom_js %}
+<script>
+    // 页面加载时初始化
+    document.addEventListener('DOMContentLoaded', function() {
+        loadScannerConfig();
+        updateSystemInfo();
+    });
+
+    // 加载扫描器配置
+    function loadScannerConfig() {
+        fetch('/api/scanner/config').then(r => r.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    const container = document.getElementById('scanner-config');
+                    let html = '<table class="table table-sm">';
+                    html += '<thead><tr><th>扫描器</th><th>命令</th></tr></thead>';
+                    html += '<tbody>';
+                    
+                    for (const [name, info] of Object.entries(data.scanner_info)) {
+                        html += `<tr><td>${name}</td><td>${info.command}</td></tr>`;
+                    }
+                    
+                    html += '</tbody></table>';
+                    container.innerHTML = html;
+                }
+            })
+            .catch(error => {
+                console.error('加载扫描器配置失败:', error);
+                const container = document.getElementById('scanner-config');
+                container.innerHTML = '<div class="text-danger">加载失败</div>';
+            });
+    }
+
+    // 更新系统信息
+    function updateSystemInfo() {
+        document.getElementById('system-last-update').textContent = new Date().toLocaleString();
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,215 @@
+{% extends 'base.html' %}
+
+{% block title %}漏洞管理系统 - 扫描管理{% endblock %}
+
+{% block page_title %}扫描管理{% endblock %}
+
+{% block breadcrumb %}扫描管理{% endblock %}
+
+{% block content %}
+    <div class="row">
+        <div class="col-md-4">
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title">新建扫描任务</h3>
+                </div>
+                <div class="card-body">
+                    <div class="form-group">
+                        <label for="scan-target">扫描目标</label>
+                        <input type="text" class="form-control" id="scan-target" placeholder="输入IP地址或域名">
+                    </div>
+                    <div class="form-group">
+                        <label for="scan-type">扫描类型</label>
+                        <select class="form-control" id="scan-type">
+                            <option value="nmap">常规扫描 (Nmap)</option>
+                            <option value="intelligent">智能扫描</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="scan-parameters">扫描参数</label>
+                        <textarea class="form-control" id="scan-parameters" rows="3" placeholder="可选扫描参数"></textarea>
+                    </div>
+                    <button class="btn btn-primary btn-block" onclick="startNewScan()">开始扫描</button>
+                    <div class="mt-3" id="scan-progress" style="display: none;">
+                        <div class="progress">
+                            <div class="progress-bar progress-bar-striped progress-bar-animated" role="progressbar" style="width: 100%"></div>
+                        </div>
+                        <small class="text-muted">扫描进行中...</small>
+                    </div>
+                    <div class="mt-3" id="scan-result"></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title">扫描历史记录</h3>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table id="scan-history-table" class="table table-bordered table-hover">
+                            <thead>
+                                <tr>
+                                    <th>目标</th>
+                                    <th>扫描类型</th>
+                                    <th>开始时间</th>
+                                    <th>结束时间</th>
+                                    <th>状态</th>
+                                    <th>漏洞数</th>
+                                    <th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="scan-history-body">
+                                <tr>
+                                    <td colspan="7" class="text-center">加载中...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block custom_js %}
+<script>
+    // 页面加载时初始化
+    document.addEventListener('DOMContentLoaded', function() {
+        loadScanHistory();
+    });
+
+    // 加载扫描历史
+    function loadScanHistory() {
+        // 这里可以添加扫描历史加载逻辑
+        // 目前使用示例数据
+        const tbody = document.getElementById('scan-history-body');
+        tbody.innerHTML = `
+            <tr>
+                <td>192.168.1.0/24</td>
+                <td>Nmap</td>
+                <td>2026-01-05 10:30:00</td>
+                <td>2026-01-05 10:35:00</td>
+                <td><span class="badge bg-success">已完成</span></td>
+                <td>15</td>
+                <td>
+                    <button class="btn btn-sm btn-info">查看详情</button>
+                </td>
+            </tr>
+            <tr>
+                <td>10.0.0.1</td>
+                <td>Nmap</td>
+                <td>2026-01-04 15:20:00</td>
+                <td>2026-01-04 15:22:00</td>
+                <td><span class="badge bg-success">已完成</span></td>
+                <td>8</td>
+                <td>
+                    <button class="btn btn-sm btn-info">查看详情</button>
+                </td>
+            </tr>
+            <tr>
+                <td>172.16.0.0/16</td>
+                <td>Nmap</td>
+                <td>2026-01-03 09:15:00</td>
+                <td>2026-01-03 09:30:00</td>
+                <td><span class="badge bg-success">已完成</span></td>
+                <td>23</td>
+                <td>
+                    <button class="btn btn-sm btn-info">查看详情</button>
+                </td>
+            </tr>
+        `;
+    }
+
+    // 新建扫描
+    function startNewScan() {
+        const target = document.getElementById('scan-target').value;
+        const scanType = document.getElementById('scan-type').value;
+        
+        if (!target) {
+            alert('请输入扫描目标');
+            return;
+        }
+        
+        document.getElementById('scan-progress').style.display = 'block';
+        document.getElementById('scan-result').innerHTML = '';
+        
+        const endpoint = scanType === 'intelligent' ? '/api/intelligent/scan' : '/api/scanner/scan';
+        
+        fetch(endpoint, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                target: target,
+                scanner: 'nmap'
+            })
+        })
+        .then(r => r.json())
+        .then(data => {
+            document.getElementById('scan-progress').style.display = 'none';
+            
+            if (data.status === 'success') {
+                let resultHtml = '';
+                
+                if (scanType === 'intelligent') {
+                    // 智能扫描结果显示
+                    resultHtml = `
+                        <div class="alert alert-info">
+                            <h6><i class="fas fa-brain"></i> 智能扫描完成</h6>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <h6>扫描建议</h6>
+                                    <ul class="small">
+                                        <li>推荐端口: ${data.intelligent_suggestions.ports.slice(0, 5).join(', ')}</li>
+                                        <li>扫描强度: ${data.intelligent_suggestions.intensity}</li>
+                                        <li>预计时间: ${data.intelligent_suggestions.estimated_time}</li>
+                                    </ul>
+                                </div>
+                                <div class="col-md-6">
+                                    <h6>漏洞预测</h6>
+                                    <ul class="small">
+                                        ${data.vulnerability_predictions.map(pred => 
+                                            `<li>${pred.vulnerability_type} (${pred.confidence * 100}%)</li>`
+                                        ).join('')}
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    // 常规扫描结果显示
+                    resultHtml = `
+                        <div class="alert alert-success">
+                            <h6><i class="fa fa-check-circle"></i> 扫描完成</h6>
+                            <p>发现 ${data.vulnerabilities.length} 个漏洞</p>
+                            <p>已保存 ${data.saved_to_database} 条记录</p>
+                            <p>聚合结果: ${data.aggregation.aggregated_count} 个独特漏洞</p>
+                        </div>
+                    `;
+                }
+                
+                document.getElementById('scan-result').innerHTML = resultHtml;
+                loadScanHistory();
+            } else {
+                document.getElementById('scan-result').innerHTML = `
+                    <div class="alert alert-danger">
+                        <h6><i class="fa fa-exclamation-circle"></i> 扫描失败</h6>
+                        <p>${data.message}</p>
+                    </div>
+                `;
+            }
+        })
+        .catch(error => {
+            document.getElementById('scan-progress').style.display = 'none';
+            document.getElementById('scan-result').innerHTML = `
+                <div class="alert alert-danger">
+                    <h6><i class="fa fa-exclamation-circle"></i> 请求失败</h6>
+                    <p>${error.message}</p>
+                </div>
+            `;
+        });
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>漏洞管理系统</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        .dashboard-card {
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            transition: transform 0.2s;
+        }
+        .dashboard-card:hover {
+            transform: translateY(-2px);
+        }
+        .severity-critical { background-color: #dc3545; color: white; }
+        .severity-high { background-color: #fd7e14; color: white; }
+        .severity-medium { background-color: #ffc107; color: black; }
+        .severity-low { background-color: #28a745; color: white; }
+        .severity-info { background-color: #17a2b8; color: white; }
+        .scan-progress {
+            height: 20px;
+            border-radius: 10px;
+        }
+        .vulnerability-item {
+            border-left: 4px solid #007bff;
+            padding: 10px;
+            margin-bottom: 10px;
+            background-color: #f8f9fa;
+            border-radius: 5px;
+        }
+        .status-badge {
+            font-size: 0.8em;
+            padding: 4px 8px;
+            border-radius: 12px;
+        }
+        .status-pending { background-color: #6c757d; color: white; }
+        .status-in-progress { background-color: #007bff; color: white; }
+        .status-completed { background-color: #28a745; color: white; }
+        .intelligent-scan-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        .knowledge-graph-card {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            color: white;
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="#">
+                <i class="fa fa-shield"></i> 漏洞管理系统
+            </a>
+            <div class="navbar-nav ms-auto">
+                <button class="btn btn-outline-light btn-sm" onclick="location.reload()">
+                    <i class="fa fa-refresh"></i> 刷新数据
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container-fluid mt-4">
+        <!-- 统计概览 -->
+        <div class="row mb-4">
+            <div class="col-md-3">
+                <div class="card dashboard-card text-center">
+                    <div class="card-body">
+                        <h5 class="card-title">总漏洞数</h5>
+                        <h2 class="text-primary" id="totalVulns">0</h2>
+                        <small class="text-muted">聚合后</small>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card dashboard-card text-center">
+                    <div class="card-body">
+                        <h5 class="card-title">高风险漏洞</h5>
+                        <h2 class="text-danger" id="highRiskVulns">0</h2>
+                        <small class="text-muted">Critical + High</small>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card dashboard-card text-center">
+                    <div class="card-body">
+                        <h5 class="card-title">待整改</h5>
+                        <h2 class="text-warning" id="pendingFixes">0</h2>
+                        <small class="text-muted">未处理</small>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card dashboard-card text-center">
+                    <div class="card-body">
+                        <h5 class="card-title">已整改</h5>
+                        <h2 class="text-success" id="completedFixes">0</h2>
+                        <small class="text-muted">已完成</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 主要功能区域 -->
+        <div class="row mb-4">
+            <!-- 漏洞扫描 -->
+            <div class="col-md-6">
+                <div class="card dashboard-card">
+                    <div class="card-header bg-primary text-white">
+                        <h5 class="mb-0"><i class="fa fa-search"></i> 漏洞扫描</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="mb-3">
+                            <label class="form-label">扫描目标</label>
+                            <input type="text" class="form-control" id="scanTarget" placeholder="输入IP地址或域名，如: 192.168.1.1">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">扫描器类型</label>
+                            <select class="form-select" id="scannerType">
+                                <option value="nmap">Nmap</option>
+                            </select>
+                        </div>
+                        <div class="d-grid gap-2">
+                            <button class="btn btn-primary" onclick="performScan()">
+                                <i class="fa fa-play"></i> 开始扫描
+                            </button>
+                            <button class="btn btn-info" onclick="performIntelligentScan()">
+                                <i class="fa fa-brain"></i> 智能扫描
+                            </button>
+                        </div>
+                        <div class="mt-3" id="scanProgress" style="display: none;">
+                            <div class="progress">
+                                <div class="progress-bar progress-bar-striped progress-bar-animated" 
+                                     role="progressbar" style="width: 100%"></div>
+                            </div>
+                            <small class="text-muted">扫描进行中...</small>
+                        </div>
+                        <div class="mt-3" id="scanResult"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 智能分析 -->
+            <div class="col-md-6">
+                <div class="card dashboard-card intelligent-scan-card">
+                    <div class="card-header">
+                        <h5 class="mb-0"><i class="fa fa-brain"></i> 智能分析</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="mb-3">
+                            <label class="form-label">知识图谱状态</label>
+                            <div id="kgStatus" class="alert alert-light">
+                                <small>加载中...</small>
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">智能建议</label>
+                            <div id="intelligentSuggestions" class="small">
+                                <p class="mb-1">• 基于历史数据推荐扫描端口</p>
+                                <p class="mb-1">• 预测可能的漏洞类型</p>
+                                <p class="mb-1">• 优化扫描参数</p>
+                            </div>
+                        </div>
+                        <div class="d-grid">
+                            <button class="btn btn-light" onclick="updateKnowledgeGraph()">
+                                <i class="fa fa-refresh"></i> 更新知识图谱
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 风险分布和Top漏洞 -->
+        <div class="row mb-4">
+            <div class="col-md-6">
+                <div class="card dashboard-card">
+                    <div class="card-header">
+                        <h5 class="mb-0"><i class="fa fa-pie-chart"></i> 风险等级分布</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-6">
+                                <canvas id="severityChart" style="height: 300px;"></canvas>
+                            </div>
+                            <div class="col-6">
+                                <canvas id="severityBarChart" style="height: 300px;"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="card dashboard-card">
+                    <div class="card-header">
+                        <h5 class="mb-0"><i class="fa fa-list"></i> Top 5 漏洞</h5>
+                    </div>
+                    <div class="card-body">
+                        <div id="topVulnerabilities">
+                            <div class="text-center text-muted">
+                                <i class="fa fa-spinner fa-spin"></i> 加载中...
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 漏洞列表和操作 -->
+        <div class="row">
+            <div class="col-12">
+                <div class="card dashboard-card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0"><i class="fa fa-table"></i> 漏洞管理</h5>
+                        <div>
+                            <button class="btn btn-outline-primary btn-sm me-2" onclick="aggregateVulnerabilities()">
+                                <i class="fa fa-compress"></i> 去重聚合
+                            </button>
+                            <button class="btn btn-success btn-sm" onclick="generateRemediationReport()">
+                                <i class="fa fa-file-text"></i> 生成整改报告
+                            </button>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table table-hover" id="vulnerabilityTable">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>漏洞名称</th>
+                                        <th>风险等级</th>
+                                        <th>影响主机</th>
+                                        <th>端口</th>
+                                        <th>出现次数</th>
+                                        <th>整改状态</th>
+                                        <th>操作</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="vulnerabilityTableBody">
+                                    <tr>
+                                        <td colspan="7" class="text-center text-muted">
+                                            <i class="fa fa-spinner fa-spin"></i> 加载中...
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 整改状态模态框 -->
+    <div class="modal fade" id="statusModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">更新整改状态</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="statusForm">
+                        <input type="hidden" id="vulnName">
+                        <div class="mb-3">
+                            <label class="form-label">整改状态</label>
+                            <select class="form-select" id="fixStatus">
+                                <option value="未整改">未整改</option>
+                                <option value="整改中">整改中</option>
+                                <option value="已整改">已整改</option>
+                                <option value="已验证">已验证</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">整改建议</label>
+                            <textarea class="form-control" id="fixSuggestion" rows="3" placeholder="输入整改建议或说明"></textarea>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="button" class="btn btn-primary" onclick="updateVulnerabilityStatus()">保存</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        let severityChart = null;
+        let severityBarChart = null;
+
+        // 页面加载时初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            loadDashboardData();
+            loadKnowledgeGraphStatus();
+            setInterval(loadDashboardData, 30000); // 每30秒自动刷新
+        });
+
+        // 加载仪表板数据
+        function loadDashboardData() {
+            Promise.all([
+                fetch('/api/vuln/statistics').then(r => r.json()),
+                fetch('/api/vuln/top5').then(r => r.json()),
+                fetch('/api/vuln/aggregated').then(r => r.json())
+            ]).then(([stats, top5, vulns]) => {
+                updateStatistics(stats);
+                updateTopVulnerabilities(top5);
+                updateVulnerabilityTable(vulns);
+                updateDashboardOverview(stats, vulns);
+            }).catch(error => {
+                console.error('加载数据失败:', error);
+            });
+        }
+
+        // 更新统计信息
+        function updateStatistics(data) {
+            if (data.status === 'success') {
+                updateSeverityCharts(data.chart_data);
+            }
+        }
+
+        // 更新风险等级图表（饼图和柱状图）
+        function updateSeverityCharts(chartData) {
+            updateDoughnutChart(chartData);
+            updateBarChart(chartData);
+        }
+
+        // 更新饼图
+        function updateDoughnutChart(chartData) {
+            const ctx = document.getElementById('severityChart').getContext('2d');
+            
+            if (severityChart) {
+                severityChart.destroy();
+            }
+
+            severityChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: chartData.labels,
+                    datasets: [{
+                        data: chartData.data,
+                        backgroundColor: [
+                            '#dc3545', // Critical
+                            '#fd7e14', // High
+                            '#ffc107', // Medium
+                            '#28a745', // Low
+                            '#17a2b8'  // Info
+                        ],
+                        borderWidth: 2,
+                        borderColor: '#fff'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom'
+                        }
+                    }
+                }
+            });
+        }
+
+        // 更新柱状图
+        function updateBarChart(chartData) {
+            const ctx = document.getElementById('severityBarChart').getContext('2d');
+            
+            if (severityBarChart) {
+                severityBarChart.destroy();
+            }
+
+            severityBarChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: chartData.labels,
+                    datasets: [{
+                        label: '漏洞数量',
+                        data: chartData.data,
+                        backgroundColor: [
+                            '#dc3545', // Critical
+                            '#fd7e14', // High
+                            '#ffc107', // Medium
+                            '#28a745', // Low
+                            '#17a2b8'  // Info
+                        ],
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                precision: 0
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // 更新Top5漏洞
+        function updateTopVulnerabilities(data) {
+            const container = document.getElementById('topVulnerabilities');
+            
+            if (data.status === 'success') {
+                const vulns = data.vulnerabilities;
+                if (vulns.length === 0) {
+                    container.innerHTML = '<div class="text-muted">暂无漏洞数据</div>';
+                    return;
+                }
+
+                let html = '';
+                vulns.forEach((vuln, index) => {
+                    const severityClass = getSeverityClass(vuln.severity);
+                    html += `
+                        <div class="vulnerability-item">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <strong>${index + 1}. ${vuln.vuln_name}</strong>
+                                    <span class="badge ${severityClass} ms-2">${vuln.severity}</span>
+                                </div>
+                                <span class="badge bg-secondary">${vuln.count}</span>
+                            </div>
+                            <small class="text-muted">影响: ${vuln.affected_hosts} 台主机</small>
+                        </div>
+                    `;
+                });
+                container.innerHTML = html;
+            } else {
+                container.innerHTML = '<div class="text-danger">加载失败</div>';
+            }
+        }
+
+        // 更新漏洞表格
+        function updateVulnerabilityTable(data) {
+            const tbody = document.getElementById('vulnerabilityTableBody');
+            
+            if (data.status === 'success') {
+                const vulns = data.vulnerabilities;
+                if (vulns.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted">暂无漏洞数据</td></tr>';
+                    return;
+                }
+
+                let html = '';
+                vulns.forEach(vuln => {
+                    const severityClass = getSeverityClass(vuln.severity);
+                    const statusClass = getStatusClass(vuln.status);
+                    
+                    html += `
+                        <tr>
+                            <td><strong>${vuln.vuln_name}</strong></td>
+                            <td><span class="badge ${severityClass}">${vuln.severity}</span></td>
+                            <td>${vuln.affected_hosts}</td>
+                            <td>${vuln.affected_ports}</td>
+                            <td><span class="badge bg-info">${vuln.count}</span></td>
+                            <td><span class="badge ${statusClass}">${vuln.status}</span></td>
+                            <td>
+                                <button class="btn btn-sm btn-outline-primary" onclick="openStatusModal('${vuln.vuln_name}')">
+                                    <i class="fa fa-edit"></i> 更新
+                                </button>
+                            </td>
+                        </tr>
+                    `;
+                });
+                tbody.innerHTML = html;
+            } else {
+                tbody.innerHTML = '<tr><td colspan="7" class="text-center text-danger">加载失败</td></tr>';
+            }
+        }
+
+        // 更新仪表板概览
+        function updateDashboardOverview(stats, vulns) {
+            if (vulns.status === 'success') {
+                document.getElementById('totalVulns').textContent = vulns.total_count;
+                
+                let highRiskCount = 0;
+                let pendingCount = 0;
+                let completedCount = 0;
+                
+                vulns.vulnerabilities.forEach(vuln => {
+                    if (vuln.severity === 'Critical' || vuln.severity === 'High' || vuln.severity === '严重' || vuln.severity === '高危') {
+                        highRiskCount++;
+                    }
+                    if (vuln.status === '未整改') {
+                        pendingCount++;
+                    } else if (vuln.status === '已整改' || vuln.status === '已验证') {
+                        completedCount++;
+                    }
+                });
+                
+                document.getElementById('highRiskVulns').textContent = highRiskCount;
+                document.getElementById('pendingFixes').textContent = pendingCount;
+                document.getElementById('completedFixes').textContent = completedCount;
+            }
+        }
+
+        // 执行漏洞扫描
+        function performScan() {
+            const target = document.getElementById('scanTarget').value.trim();
+            const scannerType = document.getElementById('scannerType').value;
+            
+            if (!target) {
+                alert('请输入扫描目标');
+                return;
+            }
+
+            document.getElementById('scanProgress').style.display = 'block';
+            document.getElementById('scanResult').innerHTML = '';
+
+            fetch('/api/scanner/scan', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    target: target,
+                    scanner: scannerType
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                document.getElementById('scanProgress').style.display = 'none';
+                
+                if (data.status === 'success') {
+                    let resultHtml = `
+                        <div class="alert alert-success">
+                            <h6><i class="fa fa-check-circle"></i> 扫描完成</h6>
+                            <p>发现 ${data.vulnerabilities.length} 个漏洞</p>
+                            <p>已保存 ${data.saved_to_database} 条记录</p>
+                            <p>聚合结果: ${data.aggregation.aggregated_count} 个独特漏洞</p>
+                        </div>
+                    `;
+                    document.getElementById('scanResult').innerHTML = resultHtml;
+                    
+                    // 刷新数据
+                    setTimeout(loadDashboardData, 1000);
+                } else {
+                    document.getElementById('scanResult').innerHTML = `
+                        <div class="alert alert-danger">
+                            <h6><i class="fa fa-exclamation-circle"></i> 扫描失败</h6>
+                            <p>${data.message}</p>
+                        </div>
+                    `;
+                }
+            })
+            .catch(error => {
+                document.getElementById('scanProgress').style.display = 'none';
+                document.getElementById('scanResult').innerHTML = `
+                    <div class="alert alert-danger">
+                        <h6><i class="fa fa-exclamation-circle"></i> 请求失败</h6>
+                        <p>${error.message}</p>
+                    </div>
+                `;
+            });
+        }
+
+        // 执行智能扫描
+        function performIntelligentScan() {
+            const target = document.getElementById('scanTarget').value.trim();
+            
+            if (!target) {
+                alert('请输入扫描目标');
+                return;
+            }
+
+            document.getElementById('scanProgress').style.display = 'block';
+            document.getElementById('scanResult').innerHTML = '';
+
+            fetch('/api/intelligent/scan', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    target: target
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                document.getElementById('scanProgress').style.display = 'none';
+                
+                if (data.status === 'success') {
+                    let resultHtml = `
+                        <div class="alert alert-info">
+                            <h6><i class="fa fa-brain"></i> 智能扫描完成</h6>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <h6>扫描建议</h6>
+                                    <ul class="small">
+                                        <li>推荐端口: ${data.intelligent_suggestions.ports.slice(0, 5).join(', ')}</li>
+                                        <li>扫描强度: ${data.intelligent_suggestions.intensity}</li>
+                                        <li>预计时间: ${data.intelligent_suggestions.estimated_time}</li>
+                                    </ul>
+                                </div>
+                                <div class="col-md-6">
+                                    <h6>漏洞预测</h6>
+                                    <ul class="small">
+                                        ${data.vulnerability_predictions.map(pred => 
+                                            `<li>${pred.vulnerability_type} (${pred.confidence * 100}%)</li>`
+                                        ).join('')}
+                                    </ul>
+                                </div>
+                            </div>
+                            <p class="mt-2">知识图谱: ${data.knowledge_graph_stats.nodes} 节点, ${data.knowledge_graph_stats.edges} 边</p>
+                        </div>
+                    `;
+                    document.getElementById('scanResult').innerHTML = resultHtml;
+                } else {
+                    document.getElementById('scanResult').innerHTML = `
+                        <div class="alert alert-danger">
+                            <h6><i class="fa fa-exclamation-circle"></i> 智能扫描失败</h6>
+                            <p>${data.message}</p>
+                        </div>
+                    `;
+                }
+            })
+            .catch(error => {
+                document.getElementById('scanProgress').style.display = 'none';
+                document.getElementById('scanResult').innerHTML = `
+                    <div class="alert alert-danger">
+                        <h6><i class="fa fa-exclamation-circle"></i> 请求失败</h6>
+                        <p>${error.message}</p>
+                    </div>
+                `;
+            });
+        }
+
+        // 执行漏洞聚合
+        function aggregateVulnerabilities() {
+            fetch('/api/vuln/aggregate', {
+                method: 'POST'
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    alert(`聚合完成: ${data.aggregated_count} 个独特漏洞, 去重 ${data.duplicate_count} 个`);
+                    loadDashboardData();
+                } else {
+                    alert('聚合失败: ' + data.message);
+                }
+            })
+            .catch(error => {
+                alert('请求失败: ' + error.message);
+            });
+        }
+
+        // 生成整改报告
+        function generateRemediationReport() {
+            fetch('/api/report/remediation', {
+                method: 'POST'
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    alert(`整改报告已生成: ${data.filename}\n总漏洞数: ${data.total_vulnerabilities}\n已整改: ${data.status_distribution.已整改 || 0}\n待整改: ${data.status_distribution.未整改 || 0}`);
+                } else {
+                    alert('生成失败: ' + data.message);
+                }
+            })
+            .catch(error => {
+                alert('请求失败: ' + error.message);
+            });
+        }
+
+        // 打开状态更新模态框
+        function openStatusModal(vulnName) {
+            document.getElementById('vulnName').value = vulnName;
+            document.getElementById('fixStatus').value = '未整改';
+            document.getElementById('fixSuggestion').value = '';
+            new bootstrap.Modal(document.getElementById('statusModal')).show();
+        }
+
+        // 更新漏洞状态
+        function updateVulnerabilityStatus() {
+            const vulnName = document.getElementById('vulnName').value;
+            const status = document.getElementById('fixStatus').value;
+            const suggestion = document.getElementById('fixSuggestion').value;
+
+            fetch('/api/vuln/update_status', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    vuln_name: vulnName,
+                    status: status,
+                    suggestion: suggestion
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    bootstrap.Modal.getInstance(document.getElementById('statusModal')).hide();
+                    alert('状态更新成功');
+                    loadDashboardData();
+                } else {
+                    alert('更新失败: ' + data.message);
+                }
+            })
+            .catch(error => {
+                alert('请求失败: ' + error.message);
+            });
+        }
+
+        // 加载知识图谱状态
+        function loadKnowledgeGraphStatus() {
+            fetch('/api/knowledge_graph/status')
+            .then(response => response.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    const stats = data.graph_stats;
+                    document.getElementById('kgStatus').innerHTML = `
+                        <div class="d-flex justify-content-between">
+                            <span>节点: ${stats.total_nodes}</span>
+                            <span>边: ${stats.total_edges}</span>
+                        </div>
+                        <small>知识库: ${data.knowledge_base.vulnerability_patterns} 种漏洞模式</small>
+                    `;
+                }
+            })
+            .catch(error => {
+                console.error('加载知识图谱状态失败:', error);
+            });
+        }
+
+        // 更新知识图谱
+        function updateKnowledgeGraph() {
+            loadKnowledgeGraphStatus();
+            alert('知识图谱已更新');
+        }
+
+        // 辅助函数
+        function getSeverityClass(severity) {
+            const classMap = {
+                'Critical': 'severity-critical',
+                'High': 'severity-high',
+                'Medium': 'severity-medium',
+                'Low': 'severity-low',
+                'Info': 'severity-info'
+            };
+            return classMap[severity] || 'severity-medium';
+        }
+
+        function getStatusClass(status) {
+            const classMap = {
+                '未整改': 'status-pending',
+                '整改中': 'status-in-progress',
+                '已整改': 'status-completed',
+                '已验证': 'status-completed'
+            };
+            return classMap[status] || 'status-pending';
+        }
+    </script>
+</body>
+</html>

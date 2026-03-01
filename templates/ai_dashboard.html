@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>AI安全分析仪表板</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        .card { border-radius: 8px; margin-bottom: 20px; }
+        .risk-critical { background: linear-gradient(45deg, #dc3545, #fd7e14); color: white; }
+        .risk-high { background-color: #fd7e14; color: white; }
+        .risk-medium { background-color: #ffc107; color: black; }
+        .risk-low { background-color: #198754; color: white; }
+        .vuln-card { transition: transform 0.2s; }
+        .vuln-card:hover { transform: translateY(-2px); }
+    </style>
+</head>
+<body>
+<div class="container-fluid py-4">
+    <!-- 头部 -->
+    <div class="row mb-4">
+        <div class="col">
+            <h3>🔍 AI安全分析仪表板</h3>
+            <p class="text-muted">基于大模型的漏洞智能分析与威胁感知</p>
+        </div>
+    </div>
+
+    <!-- 安全概览 -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="card risk-critical text-center p-3">
+                <h5>🔥 紧急漏洞</h5>
+                <h2 id="criticalCount">0</h2>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card risk-high text-center p-3">
+                <h5>⚠️ 高危漏洞</h5>
+                <h2 id="highCount">0</h2>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card risk-medium text-center p-3">
+                <h5>🔶 中危漏洞</h5>
+                <h2 id="mediumCount">0</h2>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card risk-low text-center p-3">
+                <h5>✅ 已整改</h5>
+                <h2 id="fixedCount">0</h2>
+            </div>
+        </div>
+    </div>
+
+    <!-- AI分析区域 -->
+    <div class="row">
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span class="fw-bold">🤖 AI漏洞分析</span>
+                    <div class="input-group" style="width: 300px;">
+                        <input type="text" id="aiSearch" class="form-control" placeholder="输入漏洞名称...">
+                        <button class="btn btn-primary" onclick="analyzeVulnerability()">分析</button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div id="aiAnalysisResult">
+                        <div class="text-center text-muted py-5">
+                            <h5>🎯 请输入漏洞名称进行AI分析</h5>
+                            <p>获取详细的风险评估、修复建议和威胁情报</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 高风险漏洞列表 -->
+            <div class="card mt-4">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span class="fw-bold">🚨 高风险漏洞列表</span>
+                    <button class="btn btn-outline-danger btn-sm" onclick="generateRepairPlan()">
+                        📋 生成修复计划
+                    </button>
+                </div>
+                <div class="card-body">
+                    <div id="highRiskVulns">
+                        <div class="text-center text-muted py-3">
+                            加载中...
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <!-- 威胁情报 -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="fw-bold">📊 实时威胁情报</span>
+                </div>
+                <div class="card-body">
+                    <div class="input-group mb-3">
+                        <input type="text" id="threatSearch" class="form-control" placeholder="搜索CVE/关键词...">
+                        <button class="btn btn-outline-secondary" onclick="searchThreatIntel()">搜索</button>
+                    </div>
+                    <div id="threatIntelResults" class="mt-3">
+                        <div class="text-center text-muted py-3">
+                            输入关键词获取最新威胁情报
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 修复建议模板 -->
+            <div class="card mt-4">
+                <div class="card-header">
+                    <span class="fw-bold">💡 常见修复建议</span>
+                </div>
+                <div class="card-body">
+                    <div class="accordion" id="remediationTips">
+                        <div class="accordion-item">
+                            <h2 class="accordion-header">
+                                <button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#sqlTip">
+                                    SQL注入防护
+                                </button>
+                            </h2>
+                            <div id="sqlTip" class="accordion-collapse collapse show">
+                                <div class="accordion-body">
+                                    <ul class="mb-0">
+                                        <li>使用参数化查询</li>
+                                        <li>输入验证和过滤</li>
+                                        <li>最小权限原则</li>
+                                        <li>启用WAF</li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="accordion-item">
+                            <h2 class="accordion-header">
+                                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#xssTip">
+                                    XSS防护
+                                </button>
+                            </h2>
+                            <div id="xssTip" class="accordion-collapse collapse">
+                                <div class="accordion-body">
+                                    <ul class="mb-0">
+                                        <li>输出编码</li>
+                                        <li>CSP策略</li>
+                                        <li>HttpOnly Cookie</li>
+                                        <li>XSS过滤库</li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Bootstrap JS -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+<script>
+// 加载安全概览
+function loadSecurityOverview() {
+    fetch('/api/security/overview')
+        .then(res => res.json())
+        .then(data => {
+            document.getElementById('criticalCount').textContent = 
+                data.severity_distribution.Critical || 0;
+            document.getElementById('highCount').textContent = 
+                data.severity_distribution.High || 0;
+            document.getElementById('mediumCount').textContent = 
+                data.severity_distribution.Medium || 0;
+            document.getElementById('fixedCount').textContent = 
+                data.fix_status['已整改'] || 0;
+            
+            loadHighRiskVulns();
+        });
+}
+
+// 加载高风险漏洞
+function loadHighRiskVulns() {
+    fetch('/api/vulns/enhanced')
+        .then(res => res.json())
+        .then(vulns => {
+            const highRisk = vulns.filter(v => 
+                v.severity === 'Critical' || v.severity === 'High'
+            ).slice(0, 10);
+            
+            const container = document.getElementById('highRiskVulns');
+            if (highRisk.length === 0) {
+                container.innerHTML = '<div class="text-center text-muted py-3">暂无高风险漏洞</div>';
+                return;
+            }
+            
+            container.innerHTML = highRisk.map(vuln => `
+                <div class="card vuln-card mb-2">
+                    <div class="card-body py-2">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <h6 class="mb-0">${vuln.vuln_name}</h6>
+                                <small class="text-muted">出现 ${vuln.count} 次</small>
+                            </div>
+                            <div>
+                                <span class="badge ${getRiskBadgeClass(vuln.severity)}">
+                                    ${vuln.severity}
+                                </span>
+                                <span class="badge bg-info">风险分: ${vuln.risk_score}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        });
+}
+
+// AI漏洞分析
+function analyzeVulnerability() {
+    const vulnName = document.getElementById('aiSearch').value.trim();
+    if (!vulnName) {
+        alert('请输入漏洞名称');
+        return;
+    }
+    
+    const resultDiv = document.getElementById('aiAnalysisResult');
+    resultDiv.innerHTML = '<div class="text-center py-4"><div class="spinner-border"></div><p class="mt-2">AI分析中...</p></div>';
+    
+    fetch(`/api/ai/analyze?name=${encodeURIComponent(vulnName)}`)
+        .then(res => res.json())
+        .then(data => {
+            if (data.error) {
+                resultDiv.innerHTML = `<div class="alert alert-danger">${data.error}</div>`;
+                return;
+            }
+            
+            const analysis = data.analysis;
+            resultDiv.innerHTML = `
+                <div class="alert alert-success">
+                    <h5>✅ AI分析完成 - 置信度: ${(analysis.confidence * 100).toFixed(1)}%</h5>
+                </div>
+                
+                <div class="row mt-3">
+                    <div class="col-md-6">
+                        <div class="card">
+                            <div class="card-header">📋 评估结果</div>
+                            <div class="card-body">
+                                <p><strong>风险等级:</strong> 
+                                    <span class="badge ${getRiskBadgeClass(analysis.risk_assessment)}">
+                                        ${analysis.risk_assessment}
+                                    </span>
+                                </p>
+                                <p><strong>CVSS评分:</strong> ${analysis.cvss_score}/10</p>
+                                <p><strong>影响范围:</strong><br>${analysis.impact_scope}</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="col-md-6">
+                        <div class="card">
+                            <div class="card-header">🔧 修复建议</div>
+                            <div class="card-body">
+                                <p>${analysis.fix_suggestions}</p>
+                                ${analysis.related_cves && analysis.related_cves.length > 0 ? 
+                                    `<p><strong>相关CVE:</strong><br>${analysis.related_cves.join(', ')}</p>` : ''}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        })
+        .catch(err => {
+            resultDiv.innerHTML = `<div class="alert alert-danger">分析失败: ${err.message}</div>`;
+        });
+}
+
+// 威胁情报搜索
+function searchThreatIntel() {
+    const keyword = document.getElementById('threatSearch').value.trim();
+    if (!keyword) {
+        alert('请输入搜索关键词');
+        return;
+    }
+    
+    const resultsDiv = document.getElementById('threatIntelResults');
+    resultsDiv.innerHTML = '<div class="text-center py-3"><div class="spinner-border spinner-border-sm"></div> 搜索中...</div>';
+    
+    fetch(`/api/threat/intel?q=${encodeURIComponent(keyword)}`)
+        .then(res => res.json())
+        .then(data => {
+            if (data.error) {
+                resultsDiv.innerHTML = `<div class="alert alert-warning">${data.error}</div>`;
+                return;
+            }
+            
+            if (data.results.length === 0) {
+                resultsDiv.innerHTML = '<div class="text-center text-muted py-3">未找到相关威胁情报</div>';
+                return;
+            }
+            
+            resultsDiv.innerHTML = data.results.slice(0, 5).map(result => `
+                <div class="card mb-2">
+                    <div class="card-body py-2">
+                        <h6 class="mb-1">${result.cve?.id || '未知CVE'}</h6>
+                        <p class="mb-1 text-muted" style="font-size: 0.9em;">
+                            ${result.cve?.descriptions?.[0]?.value?.substring(0, 100) || '暂无描述'}...
+                        </p>
+                    </div>
+                </div>
+            `).join('');
+        });
+}
+
+// 生成修复计划
+function generateRepairPlan() {
+    fetch('/api/ai/remediation_plan')
+        .then(res => res.json())
+        .then(data => {
+            alert('修复计划已生成！请查看控制台或下载报告');
+            console.log('AI生成的修复计划:', data.plan);
+            
+            // 这里可以扩展为生成PDF或Word文档
+            const blob = new Blob([data.plan], { type: 'text/plain' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = '漏洞修复计划.txt';
+            a.click();
+        });
+}
+
+// 工具函数
+function getRiskBadgeClass(severity) {
+    const classes = {
+        'Critical': 'bg-danger',
+        'High': 'bg-warning',
+        'Medium': 'bg-info',
+        'Low': 'bg-success',
+        'Info': 'bg-secondary'
+    };
+    return classes[severity] || 'bg-secondary';
+}
+
+// 页面加载时初始化
+document.addEventListener('DOMContentLoaded', function() {
+    loadSecurityOverview();
+    
+    // 回车键支持
+    document.getElementById('aiSearch').addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') analyzeVulnerability();
+    });
+    document.getElementById('threatSearch').addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') searchThreatIntel();
+    });
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>漏洞整改管理</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+
+    <style>
+        body {
+            background-color: #f8f9fa;
+        }
+        .card {
+            border-radius: 8px;
+        }
+        .badge-高危 { background-color: #dc3545; }
+        .badge-中危 { background-color: #fd7e14; }
+        .badge-低危 { background-color: #198754; }
+
+        .status-未整改 { background-color: #adb5bd; color: #fff; }
+        .status-整改中 { background-color: #fd7e14; color: #fff; }
+        .status-已整改 { background-color: #198754; color: #fff; }
+
+        textarea {
+            resize: vertical;
+        }
+    </style>
+</head>
+
+<body>
+<div class="container py-4">
+
+    <!-- 标题 -->
+    <div class="mb-4">
+        <h4>漏洞整改状态管理</h4>
+        <p class="text-muted mb-0">对聚合漏洞进行整改跟踪、状态维护与建议记录</p>
+    </div>
+
+    <!-- 操作区 -->
+    <div class="card mb-3">
+        <div class="card-body d-flex justify-content-between align-items-center">
+            <span class="fw-bold">整改列表</span>
+            <button class="btn btn-outline-primary btn-sm"
+                    onclick="window.open('/api/report/fix')">
+                生成漏洞整改报告
+            </button>
+        </div>
+    </div>
+
+    <!-- 成功提示 -->
+    <div id="saveAlert" class="alert alert-success d-none" role="alert">
+        整改信息已保存
+    </div>
+
+    <!-- 表格 -->
+    <div class="card">
+        <div class="card-body p-0">
+            <table class="table table-hover mb-0 align-middle">
+                <thead class="table-light">
+                <tr>
+                    <th>漏洞名称</th>
+                    <th>风险等级</th>
+                    <th>出现次数</th>
+                    <th>整改状态</th>
+                    <th>整改建议</th>
+                    <th class="text-center">操作</th>
+                </tr>
+                </thead>
+                <tbody id="fixTableBody"></tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+
+<script>
+function showSaveAlert() {
+    const alert = document.getElementById('saveAlert');
+    alert.classList.remove('d-none');
+    setTimeout(() => alert.classList.add('d-none'), 2000);
+}
+
+function statusClass(status) {
+    return 'status-' + status;
+}
+
+function loadFixList() {
+    fetch('/api/fix/list')
+        .then(res => res.json())
+        .then(data => {
+            const tbody = document.getElementById('fixTableBody');
+            tbody.innerHTML = '';
+
+            if (!data.length) {
+                tbody.innerHTML =
+                    '<tr><td colspan="6" class="text-center text-muted">暂无整改数据</td></tr>';
+                return;
+            }
+
+            data.forEach(v => {
+                const tr = document.createElement('tr');
+
+                tr.innerHTML = `
+                    <td>${v.vuln_name}</td>
+                    <td>
+                        <span class="badge badge-${v.severity}">
+                            ${v.severity}
+                        </span>
+                    </td>
+                    <td>${v.count}</td>
+                    <td>
+                        <select class="form-select form-select-sm ${statusClass(v.status)}">
+                            <option ${v.status === '未整改' ? 'selected' : ''}>未整改</option>
+                            <option ${v.status === '整改中' ? 'selected' : ''}>整改中</option>
+                            <option ${v.status === '已整改' ? 'selected' : ''}>已整改</option>
+                        </select>
+                    </td>
+                    <td>
+                        <textarea class="form-control form-control-sm"
+                                  rows="2"
+                                  placeholder="填写整改建议或说明">${v.suggestion || ''}</textarea>
+                    </td>
+                    <td class="text-center">
+                        <button class="btn btn-success btn-sm">保存</button>
+                    </td>
+                `;
+
+                const select = tr.querySelector('select');
+                select.addEventListener('change', () => {
+                    select.className = 'form-select form-select-sm ' + statusClass(select.value);
+                });
+
+                const btn = tr.querySelector('button');
+                btn.addEventListener('click', () => {
+                    const status = select.value;
+                    const suggestion = tr.querySelector('textarea').value;
+
+                    fetch('/api/fix/update', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            vuln_name: v.vuln_name,
+                            severity: v.severity,
+                            status: status,
+                            suggestion: suggestion
+                        })
+                    })
+                    .then(res => res.json())
+                    .then(() => showSaveAlert());
+                });
+
+                tbody.appendChild(tr);
+            });
+        });
+}
+
+loadFixList();
+</script>
+</body>
+</html>

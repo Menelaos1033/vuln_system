@@ -1,0 +1,25 @@
+﻿
+
+StatusCode        : 200
+StatusDescription : OK
+Content           : {"status":"success","total_count":8,"vulnerabilities":[{"affected_hosts":"[\"192.168.1.10\"]","affected_ports":"[\"1
+                    92.168.1.10:80\"]","count":8,"description":"Web \u670d\u52a1\u5b58\u5728\u5f31\u53e3...
+RawContent        : HTTP/1.1 200 OK
+                    Connection: close
+                    Content-Length: 3367
+                    Content-Type: application/json
+                    Date: Fri, 09 Jan 2026 10:15:12 GMT
+                    Server: Werkzeug/3.1.3 Python/3.12.3
+                    
+                    {"status":"success","total_count"...
+Forms             : {}
+Headers           : {[Connection, close], [Content-Length, 3367], [Content-Type, application/json], [Date, Fri, 09 Jan 2026 10:15:12 GMT
+                    ]...}
+Images            : {}
+InputFields       : {}
+Links             : {}
+ParsedHtml        : mshtml.HTMLDocumentClass
+RawContentLength  : 3367
+
+
+

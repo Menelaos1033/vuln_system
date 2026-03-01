@@ -1,0 +1,156 @@
+{% extends 'base.html' %}
+
+{% block title %}漏洞管理系统 - 报告管理{% endblock %}
+
+{% block page_title %}报告管理{% endblock %}
+
+{% block breadcrumb %}报告管理{% endblock %}
+
+{% block content %}
+    <div class="row">
+        <div class="col-md-4">
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title">生成整改报告</h3>
+                </div>
+                <div class="card-body">
+                    <div class="form-group">
+                        <label for="report-format">报告格式</label>
+                        <select class="form-control" id="report-format">
+                            <option value="txt">文本格式 (.txt)</option>
+                            <option value="html">HTML格式 (.html)</option>
+                            <option value="pdf">PDF格式 (.pdf)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="report-scope">报告范围</label>
+                        <select class="form-control" id="report-scope">
+                            <option value="all">所有漏洞</option>
+                            <option value="critical">仅高危漏洞</option>
+                            <option value="pending">仅待整改漏洞</option>
+                        </select>
+                    </div>
+                    <button class="btn btn-primary btn-block" onclick="generateReport()">
+                        <i class="fas fa-file-alt"></i> 生成报告
+                    </button>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title">报告列表</h3>
+                </div>
+                <div class="card-body">
+                    <div id="reports-list" class="table-responsive">
+                        <table class="table table-sm">
+                            <thead>
+                                <tr>
+                                    <th>文件名</th>
+                                    <th>生成时间</th>
+                                    <th>格式</th>
+                                    <th>大小</th>
+                                    <th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="reports-list-body">
+                                <tr>
+                                    <td colspan="5" class="text-center">加载中...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block custom_js %}
+<script>
+    // 页面加载时初始化
+    document.addEventListener('DOMContentLoaded', function() {
+        loadReportsList();
+    });
+
+    // 加载报告列表
+    function loadReportsList() {
+        const tbody = document.getElementById('reports-list-body');
+        tbody.innerHTML = '<tr><td colspan="5" class="text-center">加载中...</td></tr>';
+        
+        fetch('/api/report/list')
+            .then(r => r.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    const reports = data.reports;
+                    if (reports.length === 0) {
+                        tbody.innerHTML = '<tr><td colspan="5" class="text-center">暂无报告</td></tr>';
+                        return;
+                    }
+                    
+                    tbody.innerHTML = reports.map(report => `
+                        <tr>
+                            <td>${report.filename}</td>
+                            <td>${report.created_time}</td>
+                            <td>${report.format}</td>
+                            <td>${report.size_kb} KB</td>
+                            <td>
+                                <button class="btn btn-sm btn-info" onclick="downloadReport('${report.filename}')">下载</button>
+                                <button class="btn btn-sm btn-danger" onclick="deleteReport('${report.filename}')">删除</button>
+                            </td>
+                        </tr>
+                    `).join('');
+                } else {
+                    tbody.innerHTML = `<tr><td colspan="5" class="text-center text-danger">加载失败: ${data.message}</td></tr>`;
+                }
+            })
+            .catch(error => {
+                tbody.innerHTML = `<tr><td colspan="5" class="text-center text-danger">请求失败: ${error.message}</td></tr>`;
+            });
+    }
+    
+    // 删除报告
+    function deleteReport(filename) {
+        if (confirm(`确定要删除报告 ${filename} 吗？`)) {
+            // 这里可以添加删除报告的API调用
+            alert('删除功能将在后续版本中实现');
+            // 刷新报告列表
+            loadReportsList();
+        }
+    }
+
+    // 下载报告
+    function downloadReport(filename) {
+        console.log('开始下载报告:', filename);
+        
+        // 创建一个隐藏的a标签，用于触发下载
+        const a = document.createElement('a');
+        a.href = `/api/report/download/${filename}`;
+        a.download = filename;
+        a.style.display = 'none';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+    }
+
+    // 生成报告
+    function generateReport() {
+        const format = document.getElementById('report-format').value;
+        const scope = document.getElementById('report-scope').value;
+        
+        fetch('/api/report/remediation', { method: 'POST' })
+            .then(r => r.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    alert(`整改报告已生成: ${data.filename}`);
+                    loadReportsList();
+                } else {
+                    alert('生成报告失败: ' + data.message);
+                }
+            })
+            .catch(error => {
+                alert('请求失败: ' + error.message);
+            });
+    }
+</script>
+{% endblock %}

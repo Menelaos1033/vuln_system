@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>测试漏洞管理页面JavaScript</title>
+    <script>
+        // 模拟base.html中定义的函数
+        function getSeverityClass(severity) {
+            const classMap = {
+                'Critical': 'severity-critical',
+                'High': 'severity-high',
+                'Medium': 'severity-medium',
+                'Low': 'severity-low',
+                'Info': 'severity-info',
+                '严重': 'severity-critical',
+                '高危': 'severity-high',
+                '中危': 'severity-medium',
+                '低危': 'severity-low',
+                '信息': 'severity-info'
+            };
+            return classMap[severity] || 'severity-medium';
+        }
+
+        function getStatusClass(status) {
+            const classMap = {
+                '未整改': 'status-pending',
+                '整改中': 'status-in-progress',
+                '已整改': 'status-completed',
+                '已验证': 'status-completed'
+            };
+            return classMap[status] || 'status-pending';
+        }
+
+        // 模拟vulnerability_management.html中的函数
+        function loadVulnerabilityData() {
+            console.log('开始执行loadVulnerabilityData');
+            
+            // 模拟tbody元素
+            var tbody = {
+                innerHTML: ''
+            };
+            
+            // 模拟URL查询参数
+            var urlParams = new URLSearchParams('');
+            var severity = urlParams.get('severity');
+            var status = urlParams.get('status');
+            
+            // 构建API请求URL
+            var apiUrl = '/api/vuln/aggregated';
+            var params = [];
+            if (severity) {
+                params.push('severity=' + severity);
+            }
+            if (status) {
+                params.push('status=' + status);
+            }
+            if (params.length > 0) {
+                apiUrl += '?' + params.join('&');
+            }
+            
+            console.log('API请求URL:', apiUrl);
+            
+            // 模拟XMLHttpRequest
+            console.log('模拟API请求');
+            console.log('模拟API响应');
+            
+            // 模拟成功响应
+            var mockResponse = {
+                status: 'success',
+                vulnerabilities: [
+                    {
+                        vuln_name: '测试漏洞',
+                        severity: '高危',
+                        affected_hosts: '["192.168.1.1"]',
+                        affected_ports: '["192.168.1.1:80"]',
+                        count: 1,
+                        status: '未整改'
+                    }
+                ]
+            };
+            
+            try {
+                console.log('处理模拟响应');
+                var data = mockResponse;
+                
+                if (data.status === 'success' && Array.isArray(data.vulnerabilities)) {
+                    console.log('响应数据格式正确');
+                    
+                    if (data.vulnerabilities.length === 0) {
+                        tbody.innerHTML = '<tr><td colspan="7" class="text-center">暂无漏洞数据</td></tr>';
+                        console.log('暂无漏洞数据');
+                    } else {
+                        var html = '';
+                        for (var i = 0; i < data.vulnerabilities.length; i++) {
+                            var vuln = data.vulnerabilities[i];
+                            var hosts = [];
+                            var ports = [];
+                            
+                            try {
+                                hosts = JSON.parse(vuln.affected_hosts || '[]');
+                                ports = JSON.parse(vuln.affected_ports || '[]');
+                                console.log('解析JSON成功:', hosts, ports);
+                            } catch (e) {
+                                console.error('解析JSON失败:', e);
+                                hosts = [];
+                                ports = [];
+                            }
+                            
+                            // 确保是数组
+                            if (!Array.isArray(hosts)) hosts = [];
+                            if (!Array.isArray(ports)) ports = [];
+                            
+                            console.log('处理漏洞:', vuln.vuln_name);
+                            var severityClass = getSeverityClass(vuln.severity);
+                            var statusClass = getStatusClass(vuln.status || '未整改');
+                            
+                            // 构建HTML行
+                            html += '<tr>' +
+                                '<td><strong>' + (vuln.vuln_name || '未知漏洞') + '</strong></td>' +
+                                '<td><span class="badge ' + severityClass + '">' + (vuln.severity || '未知') + '</span></td>' +
+                                '<td>' + (hosts.join(', ') || '无') + '</td>' +
+                                '<td>' + (ports.join(', ') || '无') + '</td>' +
+                                '<td><span class="badge bg-info">' + (vuln.count || 0) + '</span></td>' +
+                                '<td><span class="badge ' + statusClass + '">' + (vuln.status || '未整改') + '</span></td>' +
+                                '<td>' +
+                                    '<button class="btn btn-sm btn-primary" onclick="alert(\'更新功能暂不可用\')">' +
+                                        '<i class="fas fa-edit"></i> 更新' +
+                                    '</button> ' +
+                                    '<button class="btn btn-sm btn-warning" onclick="alert(\'生成EXP功能暂不可用\')">' +
+                                        '<i class="fas fa-code"></i> 生成EXP' +
+                                    '</button>' +
+                                '</td>' +
+                            '</tr>';
+                        }
+                        
+                        tbody.innerHTML = html;
+                        console.log('生成的HTML:', html);
+                        console.log('模拟渲染完成');
+                    }
+                } else {
+                    console.error('数据格式不正确');
+                    tbody.innerHTML = '<tr><td colspan="7" class="text-center text-danger">加载失败: 数据格式不正确</td></tr>';
+                }
+            } catch (e) {
+                console.error('处理数据失败:', e);
+                tbody.innerHTML = '<tr><td colspan="7" class="text-center text-danger">加载失败: ' + e.message + '</td></tr>';
+            }
+        }
+
+        // 页面加载完成后执行
+        window.onload = function() {
+            console.log('页面加载完成，开始测试');
+            loadVulnerabilityData();
+        };
+    </script>
+</head>
+<body>
+    <h1>测试漏洞管理页面JavaScript</h1>
+    <p>请打开浏览器开发者工具查看控制台输出</p>
+</body>
+</html>
